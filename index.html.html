@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>南商老饕-完整版 v14.0</title>
+  <style>
+    :root { --primary: #e67e22; --secondary: #d35400; --bg: #fdf6e3; --white: #ffffff; }
+    body {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; margin: 0; font-family: "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg); text-align: center; padding: 20px;
+    }
+    .status-bar { color: #7f8c8d; font-size: 14px; margin-bottom: 20px; background: white; padding: 10px 20px; border-radius: 30px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+    
+    .mode-selector { display: flex; gap: 10px; margin-bottom: 15px; width: 100%; max-width: 400px; }
+    .mode-btn { flex: 1; padding: 12px 5px; font-size: 15px; border-radius: 15px; border: 2px solid var(--primary); background: white; color: var(--primary); cursor: pointer; font-weight: bold; transition: 0.3s; }
+    .mode-btn.active { background: var(--primary); color: white; }
+
+    .filter-section { margin-bottom: 15px; width: 100%; max-width: 400px; }
+    select { width: 100%; padding: 12px; font-size: 16px; border-radius: 15px; border: 2px solid var(--primary); outline: none; background: white; cursor: pointer; }
+
+    .menu { width: 100%; max-width: 400px; }
+    button { padding: 15px; font-size: 18px; font-weight: bold; cursor: pointer; border-radius: 50px; border: 2px solid var(--primary); background: white; color: var(--primary); transition: 0.2s; }
+    .btn-main { background: var(--primary); color: white; border: none; width: 100%; font-size: 22px; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.3); }
+    .btn-main:active { transform: scale(0.95); }
+
+    #result-box {
+      margin-top: 25px; padding: 20px; width: 90%; max-width: 400px;
+      border: 3px dashed var(--primary); border-radius: 20px; background: white;
+      display: none; animation: fadeIn 0.3s ease-out;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .result-name { font-size: 28px; color: #c0392b; font-weight: bold; margin-bottom: 15px; }
+
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 99; }
+    #food-modal {
+      display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 80%; max-width: 350px; background: white; border-radius: 20px; z-index: 100; padding: 25px; text-align: left;
+    }
+    .modal-title { font-size: 22px; color: var(--secondary); font-weight: bold; text-align: center; margin-bottom: 15px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    
+    .sub-btn { width: 100%; margin-top: 10px; border-radius: 50px; padding: 12px; border: none; color: white; font-weight: bold; cursor: pointer; font-size: 16px; }
+    .btn-info { background: #fd79a8; }
+    .btn-review { background: #3498db; }
+    .btn-bus { background: #2ecc71; }
+    .btn-photo { background: #9b59b6; margin-bottom: 15px; } /* 新增照片按鈕顏色 */
+  </style>
+</head>
+<body>
+
+  <h1>南商老饕 🍔 隨機食</h1>
+  <div class="status-bar">🕒 現在時間：<span id="time-info">--:--</span></div>
+
+  <div class="mode-selector">
+    <button id="mode-open" class="mode-btn active" onclick="setMode('open')">🟢 篩選營業中</button>
+    <button id="mode-all" class="mode-btn" onclick="setMode('all')">🌈 不限時間抽</button>
+  </div>
+
+  <div class="filter-section">
+    <select id="category">
+      <option value="全部">🍱 全部分類</option>
+      <option value="早餐">☀️ 找早餐</option>
+      <option value="正餐">🍚 找正餐/午晚餐</option>
+      <option value="小吃">🥨 找小吃/點心</option>
+      <option value="飲料">🧋 找飲料</option>
+    </select>
+  </div>
+
+  <div class="menu">
+    <button class="btn-main" onclick="startLottery()">🎲 抽籤決定！</button>
+  </div>
+
+  <div id="result-box">
+    <div id="food-result" class="result-name"></div>
+    <button class="sub-btn btn-info" onclick="showFoodInfo()">😋 看推薦菜單</button>
+    <button class="sub-btn btn-review" id="review-btn">🔍 看看評論如何？</button>
+    <button class="sub-btn btn-bus" id="bus-btn">🚌 怎麼去最快？</button>
+  </div>
+
+  <div class="modal-overlay" id="overlay" onclick="closeModal()"></div>
+  <div id="food-modal">
+    <div id="modal-title" class="modal-title"></div>
+    <div style="font-weight: bold; color: #e67e22; margin-bottom: 8px;">🍴 必點推薦：</div>
+    <div id="modal-rec" style="margin-bottom: 20px; line-height: 1.6; font-size: 18px; color: #333;"></div>
+    
+    <button class="sub-btn btn-photo" id="photo-btn">📸 看看美食</button>
+    
+    <button style="width:100%; padding:12px; border:none; border-radius:50px; cursor:pointer; background:#eee; font-weight:bold;" onclick="closeModal()">關閉視窗</button>
+  </div>
+
+  <script>
+    const foodDB = [
+      { name: "高家中西式早餐", type: "早餐", start: 5.5, end: 11, off: [], rec: "蛋餅、蘿蔔糕、奶茶" },
+      { name: "少爺手作蛋餅-勝利總店", type: "早餐", start: 6, end: 13, off: [], rec: "綜合蛋餅、流沙蛋餅" },
+      { name: "阿公阿婆蛋餅", type: "早餐", start: 5.5, end: 12.5, off: [], rec: "粉漿蛋餅（份量驚人！）" },
+      { name: "阿杰手工蛋餅", type: "早餐/小吃", start: 6, end: 13.5, off: [1], rec: "打拋豬蛋餅、起司拔絲餅" },
+      { name: "臺南早點", type: "早餐", start: 5.5, end: 11.5, off: [], rec: "原味蛋餅、豆漿" },
+      { name: "海鷗牌餐飲城", type: "早餐", start: 5.5, end: 11, off: [], rec: "經典三明治、漢堡" },
+      { name: "豆奶宗", type: "早餐/宵宵", start: 22.5, end: 34.5, off: [], rec: "沙茶蛋餅、刈包、鮮奶茶" },
+      { name: "勝利早點", type: "早餐/宵宵", start: 17, end: 34.5, off: [], rec: "豬肉沙拉蛋餅、蔥餅" },
+      { name: "老李早餐店", type: "早餐", start: 5.5, end: 11.5, off: [], rec: "傳統飯糰、蛋餅" },
+      { name: "春牛豆漿大王", type: "早餐/宵宵", start: 18, end: 34.5, off: [], rec: "燒餅油條、熱豆漿" },
+      { name: "吐司吐司早餐專賣店", type: "早餐", start: 6, end: 13, off: [0], rec: "薯泥起司蛋餅（必點招牌）" },
+      { name: "紅記早點", type: "早餐", start: 6.5, end: 12, off: [1], rec: "雙蛋蛋餅、爆漿牽絲蛋餅" },
+      { name: "南商福利社阿姨飯糰", type: "早餐/午餐", start: 7, end: 14, off: [0, 6], rec: "阿姨手工飯糰（南商人的回憶）" },
+      { name: "一味品碗粿", type: "早餐/小吃", start: 5, end: 17, off: [2], rec: "碗粿、魚羹" },
+      { name: "六千牛肉湯", type: "早餐", start: 5, end: 11, off: [2, 3], rec: "招牌牛肉湯（要早起排隊！）" },
+      { name: "醇涎坊鍋燒意麵", type: "早餐/正餐", start: 6, end: 20, off: [], rec: "鍋燒意麵、炸魚塊" },
+      { name: "億哥牛肉湯", type: "正餐/宵宵", start: 0, end: 24, off: [], rec: "牛肉湯、牛肉燥飯" },
+      { name: "錦霞樓", type: "正餐", start: 11, end: 21, off: [], rec: "紅蟳米糕、經典台菜" },
+      { name: "Old House Tainan", type: "正餐", start: 11.5, end: 15, off: [], rec: "老屋風味套餐" },
+      { name: "家家手作便當", type: "正餐", start: 10.5, end: 19.5, off: [0], rec: "家常便當、主廚推薦" },
+      { name: "小南排骨飯", type: "正餐", start: 10, end: 20, off: [], rec: "排骨飯（經典必吃）" },
+      { name: "阿龍意麵", type: "正餐", start: 10.5, end: 21, off: [2], rec: "牛蒡意麵、各式滷味" },
+      { name: "下大道蘭米糕", type: "正餐", start: 8.5, end: 19.5, off: [4], rec: "米糕、魯蛋" },
+      { name: "矮仔成蝦仁飯", type: "正餐", start: 8, end: 19, off: [], rec: "蝦仁飯、鴨蛋湯" },
+      { name: "集品蝦仁飯", type: "正餐", start: 9, end: 20, off: [], rec: "蝦仁飯、涼拌鴨蛋" },
+      { name: "小杜意麵", type: "正餐/宵宵", start: 16, end: 23.5, off: [], rec: "意麵、滷味、骨肉湯" },
+      { name: "等俐時尚便當", type: "正餐", start: 10, end: 20, off: [0], rec: "時尚精緻便當" },
+      { name: "Gayo Brunch", type: "正餐/小吃", start: 9, end: 16.5, off: [], rec: "早午餐盤、三明治" },
+      { name: "Mumu小客廳", type: "正餐/小吃", start: 9, end: 17, off: [], rec: "早午餐、手作甜點" },
+      { name: "五妃廟豆腐冰", type: "小吃/甜點", start: 10.5, end: 22, off: [], rec: "抹茶豆腐冰、杏仁豆腐" },
+      { name: "保哥黑輪", type: "小吃/正餐", start: 11, end: 21, off: [4], rec: "炒泡麵、黑輪、冷泡茶" },
+      { name: "叔炸甜不辣媽", type: "小吃/點心", start: 15, end: 22, off: [], rec: "脆皮甜不辣" },
+      { name: "老得炸雞", type: "小吃/正餐", start: 14, end: 20, off: [2], rec: "炸雞腿、雞排" },
+      { name: "大成路黑輪", type: "小吃/點心", start: 13, end: 19, off: [0], rec: "各式黑輪、大腸包小腸" },
+      { name: "名東蛋糕", type: "小吃/點心", start: 7, end: 19, off: [], rec: "南瓜乳酪、原味蛋糕" },
+      { name: "友愛街鹹酥雞", type: "小吃/宵宵", start: 14, end: 23.5, off: [2], rec: "三角骨、鹹酥雞" },
+      { name: "甜又鮮飲料", type: "飲料", start: 9, end: 22, off: [], rec: "噴射梅子綠、噴射冬瓜" },
+      { name: "藥師的私房紅茶", type: "飲料", start: 11, end: 22, off: [4], rec: "老樹紅茶、藥師奶茶" },
+      { name: "厚奶的我們-西門店", type: "飲料", start: 10, end: 21.5, off: [], rec: "厚乳奶茶、鮮奶系列" },
+      { name: "MOXIMOXI 台南旗艦店", type: "飲料", start: 11, end: 21.5, off: [], rec: "特色飲品、手作茶" },
+      { name: "MOXIMOXI 焙茶專門店", type: "飲料", start: 12, end: 20.5, off: [], rec: "焙茶系列飲品" },
+      { name: "50嵐-健康二店", type: "飲料", start: 9.5, end: 21.5, off: [], rec: "1號（珍波椰）、波霸奶茶" },
+      { name: "可不可-台南青年店", type: "飲料", start: 9.5, end: 21.5, off: [], rec: "熟成紅茶、白玉歐蕾" },
+      { name: "雙全紅茶", type: "飲料", start: 10, end: 18, off: [0], rec: "老牌傳統紅茶" },
+      { name: "義豐阿川冬瓜茶", type: "飲料", start: 10, end: 21, off: [], rec: "冬瓜茶、冬瓜粉圓" }
+    ];
+
+    let selected = null;
+    let currentMode = 'open';
+
+    function updateTime() {
+      const now = new Date();
+      document.getElementById('time-info').innerText = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+    }
+    setInterval(updateTime, 1000); updateTime();
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('mode-open').classList.toggle('active', mode === 'open');
+      document.getElementById('mode-all').classList.toggle('active', mode === 'all');
+    }
+
+    function startLottery() {
+      const now = new Date();
+      const hour = now.getHours() + (now.getMinutes()/60);
+      const day = now.getDay();
+      const cat = document.getElementById("category").value;
+      let available = [];
+
+      if (currentMode === 'all') {
+        available = foodDB.filter(f => cat === "全部" || f.type.includes(cat));
+      } else {
+        available = foodDB.filter(f => {
+          if (cat !== "全部" && !f.type.includes(cat)) return false;
+          if (f.off.includes(day)) return false;
+          let isOpen = (f.start < f.end) ? (hour >= f.start && hour < f.end) : (hour >= f.start || hour < f.end);
+          if (f.end > 24 && hour < 11) isOpen = (hour + 24 >= f.start && hour + 24 < f.end);
+          return isOpen;
+        });
+      }
+
+      if (available.length > 0) {
+        selected = available[Math.floor(Math.random() * available.length)];
+        document.getElementById("result-box").style.display = "block";
+        document.getElementById("food-result").innerText = selected.name;
+        
+        document.getElementById("bus-btn").onclick = () => {
+          window.open(`https://www.google.com/maps/search/${encodeURIComponent(selected.name + " 台南")}`);
+        };
+        
+        document.getElementById("review-btn").onclick = () => {
+          window.open(`https://www.google.com/search?q=${encodeURIComponent(selected.name + " 台南 評價")}`);
+        };
+
+      } else {
+        alert("目前選定的分類在現在時段沒有營業喔！可以切換成「不限時間抽」試試看。");
+      }
+    }
+
+    function showFoodInfo() {
+      if (!selected) return;
+      document.getElementById("modal-title").innerText = selected.name;
+      document.getElementById("modal-rec").innerText = selected.rec;
+      
+      // 設置看看美食按鈕的連結
+      document.getElementById("photo-btn").onclick = () => {
+        window.open(`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(selected.name + " " + selected.rec)}`);
+      };
+
+      document.getElementById("overlay").style.display = "block";
+      document.getElementById("food-modal").style.display = "block";
+    }
+
+    function closeModal() {
+      document.getElementById("overlay").style.display = "none";
+      document.getElementById("food-modal").style.display = "none";
+    }
+  </script>
+</body>
+</html>
